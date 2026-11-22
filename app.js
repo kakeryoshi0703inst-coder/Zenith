@@ -844,6 +844,7 @@
 
     if (searchVal) {
       filtered = filtered.filter(t => 
+        (t.product_name && t.product_name.toLowerCase().includes(searchVal)) ||
         (t.merchant && t.merchant.toLowerCase().includes(searchVal)) ||
         (t.memo && t.memo.toLowerCase().includes(searchVal)) ||
         (t.tags && t.tags.some(tag => tag.toLowerCase().includes(searchVal))) ||
@@ -879,19 +880,37 @@
               <span class="material-symbols-rounded">${cat.icon}</span>
             </div>
             <div class="tx-item-details">
-              <span class="tx-merchant-name">${t.merchant || cat.name}</span>
-              <span class="tx-sub-info">${t.date} · ${acc.name} ${t.memo ? '· ' + t.memo : ''}</span>
+              <span class="tx-merchant-name">${t.product_name || t.merchant || cat.name}</span>
+              <span class="tx-sub-info">${t.date} · ${acc.name}${(t.product_name && t.merchant) ? ' · ' + t.merchant : ''} ${t.memo ? '· ' + t.memo : ''}</span>
             </div>
           </div>
           <div class="tx-item-right">
             <div class="tx-amount ${amountClass}">${sign}${formatYenPlain(t.amount)}</div>
             <div class="tx-actions-mini">
+              <button class="tx-mini-btn edit-tx" data-id="${t.id}" title="編集"><span class="material-symbols-rounded">edit</span></button>
               <button class="tx-mini-btn delete-tx" data-id="${t.id}" title="削除"><span class="material-symbols-rounded">delete</span></button>
             </div>
           </div>
         </div>
       `;
     }).join('');
+
+    // Attach Edit Actions
+    containerEl.querySelectorAll('.edit-tx').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-id');
+        openEditTransactionModal(id);
+      });
+    });
+
+    // Row Click to Edit
+    containerEl.querySelectorAll('.tx-item-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const id = row.getAttribute('data-id');
+        if (id) openEditTransactionModal(id);
+      });
+    });
 
     // Attach Delete Actions
     containerEl.querySelectorAll('.delete-tx').forEach(btn => {
@@ -901,6 +920,7 @@
         deleteTransaction(id);
       });
     });
+    applyOfflineIconFallbacks();
   }
 
   function renderTransactionGroupedList(txList, containerEl) {
@@ -945,14 +965,15 @@
                       <span class="material-symbols-rounded">${cat.icon}</span>
                     </div>
                     <div class="tx-item-details">
-                      <span class="tx-merchant-name">${t.merchant || cat.name}</span>
-                      <span class="tx-sub-info">${acc.name} ${t.memo ? '· ' + t.memo : ''}</span>
+                      <span class="tx-merchant-name">${t.product_name || t.merchant || cat.name}</span>
+                      <span class="tx-sub-info">${acc.name}${(t.product_name && t.merchant) ? ' · ' + t.merchant : ''} ${t.memo ? '· ' + t.memo : ''}</span>
                     </div>
                   </div>
                   <div class="tx-item-right">
                     <div class="tx-amount ${t.type}">${sign}${formatYenPlain(t.amount)}</div>
                     <div class="tx-actions-mini">
-                      <button class="tx-mini-btn delete-tx" data-id="${t.id}"><span class="material-symbols-rounded">delete</span></button>
+                      <button class="tx-mini-btn edit-tx" data-id="${t.id}" title="編集"><span class="material-symbols-rounded">edit</span></button>
+                      <button class="tx-mini-btn delete-tx" data-id="${t.id}" title="削除"><span class="material-symbols-rounded">delete</span></button>
                     </div>
                   </div>
                 </div>
@@ -963,6 +984,21 @@
       `;
     }).join('');
 
+    containerEl.querySelectorAll('.edit-tx').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-id');
+        openEditTransactionModal(id);
+      });
+    });
+
+    containerEl.querySelectorAll('.tx-item-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const id = row.getAttribute('data-id');
+        if (id) openEditTransactionModal(id);
+      });
+    });
+
     containerEl.querySelectorAll('.delete-tx').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -970,6 +1006,7 @@
         deleteTransaction(id);
       });
     });
+    applyOfflineIconFallbacks();
   }
 
   // CALENDAR RENDERER
@@ -2137,6 +2174,20 @@
   }
 
   function openInputModal() {
+    appState.inputModalState.editingTxId = null;
+
+    // ヘッダー表示を新規登録モードに初期化
+    const modeTabs = document.getElementById('input-mode-tabs');
+    const editTitle = document.getElementById('input-modal-edit-title');
+    if (modeTabs) modeTabs.classList.remove('hidden');
+    if (editTitle) editTitle.classList.add('hidden');
+
+    const submitText = document.getElementById('btn-fast-submit-text');
+    if (submitText) submitText.textContent = '登録';
+    const submitIcon = document.getElementById('btn-fast-submit-icon');
+    if (submitIcon) submitIcon.textContent = 'check_circle';
+
+    switchInputTab('manual');
     populateInputModalSelects();
 
     // Reset Date to Today and sync label
@@ -2147,10 +2198,21 @@
     if (dateVal) dateVal.value = today;
     if (dateLabel) dateLabel.textContent = formatDateDisplay(today);
 
-    // Reset Amount & Memo
+    // Reset Type to expense
+    appState.inputModalState.type = 'expense';
+    document.querySelectorAll('.transaction-type-selector .type-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-type') === 'expense');
+    });
+    const transField = document.getElementById('transfer-destination-field');
+    if (transField) transField.classList.add('hidden');
+
+    // Reset Amount, Product & Memo
     appState.inputModalState.amountStr = '0';
     const amountInput = document.getElementById('input-amount-val');
     if (amountInput) amountInput.value = '0';
+
+    const productInput = document.getElementById('input-product-val');
+    if (productInput) productInput.value = '';
 
     const memoInput = document.getElementById('input-memo-val');
     if (memoInput) memoInput.value = '';
@@ -2177,14 +2239,111 @@
 
     const overlay = document.getElementById('input-modal-overlay');
     if (overlay) overlay.classList.remove('hidden');
+    applyOfflineIconFallbacks();
+  }
+
+  function openEditTransactionModal(id) {
+    const tx = appState.transactions.find(t => t.id === id);
+    if (!tx) return;
+
+    appState.inputModalState.editingTxId = id;
+
+    // ヘッダー表示を編集モードに変更
+    const modeTabs = document.getElementById('input-mode-tabs');
+    const editTitle = document.getElementById('input-modal-edit-title');
+    if (modeTabs) modeTabs.classList.add('hidden');
+    if (editTitle) editTitle.classList.remove('hidden');
+
+    const submitText = document.getElementById('btn-fast-submit-text');
+    if (submitText) submitText.textContent = '保存';
+    const submitIcon = document.getElementById('btn-fast-submit-icon');
+    if (submitIcon) submitIcon.textContent = 'check_circle';
+
+    switchInputTab('manual');
+    populateInputModalSelects();
+
+    // 1. タイプ
+    const txType = tx.type || 'expense';
+    appState.inputModalState.type = txType;
+    document.querySelectorAll('.transaction-type-selector .type-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-type') === txType);
+    });
+    const isTransfer = txType === 'transfer';
+    const transField = document.getElementById('transfer-destination-field');
+    if (transField) transField.classList.toggle('hidden', !isTransfer);
+
+    // 2. 日付
+    const txDate = tx.date || getTodayStr();
+    appState.inputModalState.date = txDate;
+    const dateVal = document.getElementById('input-date-val');
+    const dateLabel = document.getElementById('display-date-label');
+    if (dateVal) dateVal.value = txDate;
+    if (dateLabel) dateLabel.textContent = formatDateDisplay(txDate);
+
+    // 3. カテゴリ
+    appState.inputModalState.categoryId = tx.category_id || (appState.categories[0] ? appState.categories[0].id : '');
+    updateSelectedGenreUI();
+    renderGenrePicker();
+
+    // 4. 金額
+    const amountVal = Number(tx.amount) || 0;
+    appState.inputModalState.amountStr = String(amountVal);
+    const amountInput = document.getElementById('input-amount-val');
+    if (amountInput) amountInput.value = amountVal === 0 ? '0' : amountVal.toLocaleString('ja-JP');
+
+    // 5. 商品名
+    const productInput = document.getElementById('input-product-val');
+    if (productInput) productInput.value = tx.product_name || '';
+
+    // 6. 口座 & 詳細オプション
+    const accInput = document.getElementById('input-account-val');
+    if (accInput && tx.account_id) accInput.value = tx.account_id;
+
+    const toAccInput = document.getElementById('input-to-account-val');
+    if (toAccInput && tx.to_account_id) toAccInput.value = tx.to_account_id;
+
+    const merchantInput = document.getElementById('input-merchant-val');
+    if (merchantInput) merchantInput.value = tx.merchant || '';
+
+    const memoInput = document.getElementById('input-memo-val');
+    if (memoInput) memoInput.value = tx.memo || '';
+
+    // 詳細オプションに値がある場合はアコーディオンを展開
+    const detailsAccordion = document.getElementById('input-details-accordion');
+    if (detailsAccordion) {
+      if (tx.merchant || tx.memo || (isTransfer && tx.to_account_id)) {
+        detailsAccordion.setAttribute('open', 'true');
+      } else {
+        detailsAccordion.removeAttribute('open');
+      }
+    }
+
+    const genrePanel = document.getElementById('genre-picker-panel');
+    if (genrePanel) genrePanel.classList.add('hidden');
+
+    const overlay = document.getElementById('input-modal-overlay');
+    if (overlay) overlay.classList.remove('hidden');
+    applyOfflineIconFallbacks();
   }
 
   function closeInputModal() {
+    appState.inputModalState.editingTxId = null;
+
     const overlay = document.getElementById('input-modal-overlay');
     if (overlay) overlay.classList.add('hidden');
 
     const genrePanel = document.getElementById('genre-picker-panel');
     if (genrePanel) genrePanel.classList.add('hidden');
+
+    const modeTabs = document.getElementById('input-mode-tabs');
+    const editTitle = document.getElementById('input-modal-edit-title');
+    if (modeTabs) modeTabs.classList.remove('hidden');
+    if (editTitle) editTitle.classList.add('hidden');
+
+    const submitText = document.getElementById('btn-fast-submit-text');
+    if (submitText) submitText.textContent = '登録';
+    const submitIcon = document.getElementById('btn-fast-submit-icon');
+    if (submitIcon) submitIcon.textContent = 'check_circle';
   }
 
   function switchInputTab(mode) {
@@ -2376,6 +2535,22 @@
     if (fastSubmitBtn) fastSubmitBtn.addEventListener('click', saveManualTransaction);
   }
 
+  function revertAccountBalance(tx) {
+    if (!tx) return;
+    const sourceAcc = getAccountById(tx.account_id);
+    if (!sourceAcc) return;
+
+    if (tx.type === 'expense') {
+      sourceAcc.balance += tx.amount;
+    } else if (tx.type === 'income') {
+      sourceAcc.balance -= tx.amount;
+    } else if (tx.type === 'transfer' && tx.to_account_id) {
+      sourceAcc.balance += tx.amount;
+      const targetAcc = getAccountById(tx.to_account_id);
+      if (targetAcc) targetAcc.balance -= tx.amount;
+    }
+  }
+
   function saveManualTransaction() {
     const amountInput = document.getElementById('input-amount-val');
     const rawVal = amountInput ? amountInput.value.replace(/,/g, '') : appState.inputModalState.amountStr;
@@ -2387,12 +2562,48 @@
       return;
     }
 
+    const productInput = document.getElementById('input-product-val');
     const memoInput = document.getElementById('input-memo-val');
     const merchantInput = document.getElementById('input-merchant-val');
     const dateInput = document.getElementById('input-date-val');
     const accInput = document.getElementById('input-account-val');
     const toAccInput = document.getElementById('input-to-account-val');
     const tagsInput = document.getElementById('input-tags-val');
+
+    const editingId = appState.inputModalState.editingTxId;
+
+    if (editingId) {
+      const txIndex = appState.transactions.findIndex(t => t.id === editingId);
+      if (txIndex !== -1) {
+        const oldTx = appState.transactions[txIndex];
+        
+        // 1. 旧状態の残高変動を差し戻す
+        revertAccountBalance(oldTx);
+
+        // 2. 取引データを更新
+        oldTx.type = appState.inputModalState.type;
+        oldTx.amount = amount;
+        oldTx.date = (dateInput && dateInput.value) ? dateInput.value : getTodayStr();
+        oldTx.category_id = appState.inputModalState.categoryId;
+        oldTx.account_id = (accInput && accInput.value) ? accInput.value : 'acc_cash';
+        oldTx.to_account_id = appState.inputModalState.type === 'transfer' ? (toAccInput ? toAccInput.value : undefined) : undefined;
+        oldTx.product_name = (productInput && productInput.value.trim()) ? productInput.value.trim() : undefined;
+        oldTx.merchant = (merchantInput && merchantInput.value.trim()) ? merchantInput.value.trim() : undefined;
+        oldTx.memo = (memoInput && memoInput.value.trim()) ? memoInput.value.trim() : undefined;
+
+        // 3. 新しい残高変動を適用
+        applyAccountBalanceChange(oldTx);
+
+        saveStateToStorage();
+        closeInputModal();
+        renderApp();
+
+        const cat = getCategoryById(oldTx.category_id);
+        const labelTitle = oldTx.product_name || oldTx.merchant || cat.name;
+        showToast(`「${labelTitle}」の変更を保存しました`);
+        return;
+      }
+    }
 
     const newTx = {
       id: generateUUID(),
@@ -2402,7 +2613,8 @@
       category_id: appState.inputModalState.categoryId,
       account_id: (accInput && accInput.value) ? accInput.value : 'acc_cash',
       to_account_id: appState.inputModalState.type === 'transfer' ? (toAccInput ? toAccInput.value : undefined) : undefined,
-      merchant: merchantInput ? merchantInput.value : undefined,
+      product_name: (productInput && productInput.value.trim()) ? productInput.value.trim() : undefined,
+      merchant: (merchantInput && merchantInput.value.trim()) ? merchantInput.value.trim() : undefined,
       memo: (memoInput && memoInput.value.trim()) ? memoInput.value.trim() : undefined,
       tags: (tagsInput && tagsInput.value) ? tagsInput.value.split(',').map(t => t.trim()).filter(Boolean) : [],
       source: 'manual',
@@ -2418,16 +2630,19 @@
     // Reset Modal State
     appState.inputModalState.amountStr = '0';
     if (amountInput) amountInput.value = '0';
+    if (productInput) productInput.value = '';
     if (memoInput) memoInput.value = '';
     closeInputModal();
 
     renderApp();
     const cat = getCategoryById(newTx.category_id);
-    showToast(`「${cat.name}」¥${amount.toLocaleString('ja-JP')} を記録しました`);
+    const labelTitle = newTx.product_name || cat.name;
+    showToast(`「${labelTitle}」¥${amount.toLocaleString('ja-JP')} を記録しました`);
   }
 
   function applyAccountBalanceChange(tx) {
     const sourceAcc = getAccountById(tx.account_id);
+    if (!sourceAcc) return;
 
     if (tx.type === 'expense') {
       sourceAcc.balance -= tx.amount;
@@ -2446,14 +2661,7 @@
       const deleted = appState.transactions.splice(index, 1)[0];
       
       // Revert Account Balance
-      const sourceAcc = getAccountById(deleted.account_id);
-      if (deleted.type === 'expense') sourceAcc.balance += deleted.amount;
-      if (deleted.type === 'income') sourceAcc.balance -= deleted.amount;
-      if (deleted.type === 'transfer' && deleted.to_account_id) {
-        sourceAcc.balance += deleted.amount;
-        const targetAcc = getAccountById(deleted.to_account_id);
-        if (targetAcc) targetAcc.balance -= deleted.amount;
-      }
+      revertAccountBalance(deleted);
 
       appState.deletedTransactionStack.push(deleted);
       saveStateToStorage();

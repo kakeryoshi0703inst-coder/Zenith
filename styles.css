@@ -967,7 +967,8 @@ body.light-theme .budget-mini-gauge-track {
   background: var(--surface-2);
   padding: 12px 14px;
   border-radius: var(--radius-sm);
-  transition: background 0.15s;
+  transition: background 0.15s, border-color 0.15s;
+  cursor: pointer;
 }
 
 .tx-item-row:hover {
@@ -1664,6 +1665,20 @@ body.light-theme .budget-mini-gauge-track {
   border-bottom: 1px solid var(--border-color);
 }
 
+.input-modal-edit-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.input-modal-edit-title .material-symbols-rounded {
+  font-size: 22px;
+  color: var(--accent-primary);
+}
+
 .input-mode-tabs {
   display: flex;
   gap: 4px;
@@ -1907,18 +1922,21 @@ body.light-theme .budget-mini-gauge-track {
   box-shadow: none !important;
 }
 
-/* 4. Memo Bar (Full Width) */
+/* 4. Product Name Bar & Memo Bar (Full Width) */
+.product-bar-wrapper,
 .memo-bar-wrapper {
   width: 100%;
   box-sizing: border-box;
 }
 
+.form-block.product-full-block,
 .form-block.memo-full-block {
   width: 100%;
   min-height: 56px;
   padding: 8px 14px;
 }
 
+.product-field-inner,
 .memo-field-inner {
   display: flex;
   align-items: center;
@@ -1926,12 +1944,14 @@ body.light-theme .budget-mini-gauge-track {
   width: 100%;
 }
 
+.product-field-inner .product-icon,
 .memo-field-inner .memo-icon {
   font-size: 20px;
   color: var(--accent-primary);
   flex-shrink: 0;
 }
 
+.product-full-input,
 .memo-full-input {
   background: none !important;
   border: none !important;
@@ -1945,6 +1965,7 @@ body.light-theme .budget-mini-gauge-track {
   box-shadow: none !important;
 }
 
+.product-full-input::placeholder,
 .memo-full-input::placeholder {
   color: var(--text-muted);
   font-weight: 500;

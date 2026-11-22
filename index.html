@@ -592,10 +592,14 @@
         
         <div class="input-modal-header">
           <!-- Input Mode Tabs -->
-          <div class="input-mode-tabs">
+          <div class="input-mode-tabs" id="input-mode-tabs">
             <button id="input-tab-manual" class="input-tab-btn active"><span class="material-symbols-rounded">calculate</span> 手入力</button>
             <button id="input-tab-receipt" class="input-tab-btn"><span class="material-symbols-rounded">photo_camera</span> レシートOCR</button>
             <button id="input-tab-ai" class="input-tab-btn"><span class="material-symbols-rounded">auto_awesome</span> AI・音声</button>
+          </div>
+          <div id="input-modal-edit-title" class="input-modal-edit-title hidden">
+            <span class="material-symbols-rounded">edit_note</span>
+            <span class="edit-title-text">取引の編集</span>
           </div>
           <button id="close-input-modal-btn" class="close-modal-btn"><span class="material-symbols-rounded">close</span></button>
         </div>
@@ -655,13 +659,13 @@
               </div>
             </div>
 
-            <!-- 4. Memo Bar (Full Width) -->
-            <div class="memo-bar-wrapper">
-              <div class="form-block memo-full-block">
-                <span class="block-label">メモ欄</span>
-                <div class="memo-field-inner">
-                  <span class="material-symbols-rounded memo-icon">edit_note</span>
-                  <input type="text" id="input-memo-val" class="memo-full-input" placeholder="メモを入力..." />
+            <!-- 4. Product Name Bar (Full Width) -->
+            <div class="product-bar-wrapper">
+              <div class="form-block product-full-block">
+                <span class="block-label">商品名欄</span>
+                <div class="product-field-inner">
+                  <span class="material-symbols-rounded product-icon">shopping_bag</span>
+                  <input type="text" id="input-product-val" class="product-full-input" placeholder="商品名を入力 (例: お弁当、コーヒー)..." />
                 </div>
               </div>
             </div>
@@ -690,8 +694,8 @@
                   </div>
                   
                   <div class="form-field">
-                    <label>タグ (カンマ区切り)</label>
-                    <input type="text" id="input-tags-val" placeholder="#外食, #固定費 等" />
+                    <label>メモ欄 (任意)</label>
+                    <input type="text" id="input-memo-val" placeholder="メモを入力..." />
                   </div>
                 </div>
               </div>
@@ -715,8 +719,8 @@
               
               <!-- Direct Submit Keypad Cell -->
               <button type="button" class="keypad-btn submit-cell" id="btn-fast-submit">
-                <span class="material-symbols-rounded">check_circle</span>
-                <span>登録</span>
+                <span class="material-symbols-rounded" id="btn-fast-submit-icon">check_circle</span>
+                <span id="btn-fast-submit-text">登録</span>
               </button>
 
               <button type="button" class="keypad-btn num zero" data-val="0">0</button>
