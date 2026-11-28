@@ -582,6 +582,9 @@
     'download_done': '<svg class="line-icon-svg" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
     'delete_forever': '<svg class="line-icon-svg" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>',
     'delete': '<svg class="line-icon-svg" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>',
+    'delete_sweep': '<svg class="line-icon-svg" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><line x1="8" y1="2" x2="16" y2="2"/></svg>',
+    'cleaning_services': '<svg class="line-icon-svg" viewBox="0 0 24 24"><path d="m3 21 8.5-8.5"/><path d="m9 7 4 4"/><path d="m14 2 8 8-4 4-8-8Z"/></svg>',
+    'content_copy': '<svg class="line-icon-svg" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     'calculate': '<svg class="line-icon-svg" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/><line x1="8" y1="18" x2="8.01" y2="18"/><line x1="12" y1="18" x2="12.01" y2="18"/><line x1="16" y1="18" x2="16.01" y2="18"/></svg>',
     'photo_camera': '<svg class="line-icon-svg" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
     'mic': '<svg class="line-icon-svg" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>',
@@ -1703,6 +1706,18 @@
   function renderSettingsView() {
     const themeSel = document.getElementById('setting-theme-select');
     if (themeSel) themeSel.value = appState.theme;
+
+    const dupGroups = detectDuplicateTransactions();
+    let dupCount = 0;
+    dupGroups.forEach(g => { dupCount += (g.items.length - 1); });
+    const dupBtn = document.getElementById('settings-dup-cleanup-btn');
+    if (dupBtn) {
+      if (dupCount > 0) {
+        dupBtn.innerHTML = `<span class="material-symbols-rounded">cleaning_services</span> 重複整理 (${dupCount}件)`;
+      } else {
+        dupBtn.innerHTML = `<span class="material-symbols-rounded">cleaning_services</span> 重複整理`;
+      }
+    }
   }
 
   // ==================================================
@@ -1872,6 +1887,9 @@
 
     // Credit Card CSV Import Events
     setupCsvImportEvents();
+
+    // Duplicate Cleanup & Resolution Events
+    setupDuplicateCleanupEvents();
   }
 
   function switchTab(tabId) {
@@ -3549,10 +3567,11 @@
       .replace(/[\s\-_・／/.,，、()（）]/g, '');
   }
 
-  // Duplicate Check: combination of [Date + Merchant + Amount] (日付＋店名＋金額)
-  function isTransactionDuplicate(date, merchant, amount) {
+  // Duplicate Check: combination of [Date + Merchant + Amount (+ Installment / Detail)] (日付＋店名＋金額＋回次)
+  function isTransactionDuplicate(date, merchant, amount, installment = '') {
     const normMerchant = cleanMerchantForMatch(merchant);
     const numAmount = Math.round(Number(amount) || 0);
+    const normInst = installment ? cleanMerchantForMatch(installment) : '';
 
     return appState.transactions.some(t => {
       // 1. Check Date
@@ -3560,9 +3579,23 @@
       // 2. Check Amount
       if (Math.round(Number(t.amount) || 0) !== numAmount) return false;
       // 3. Check Merchant / Store name
-      const tMerchant = cleanMerchantForMatch(t.merchant || t.memo || '');
-      if (!normMerchant || !tMerchant) return true; // same date and amount
-      return tMerchant === normMerchant || tMerchant.includes(normMerchant) || normMerchant.includes(tMerchant);
+      const tMerchant = cleanMerchantForMatch(t.merchant || t.product_name || t.memo || '');
+      if (normMerchant && tMerchant) {
+        const matches = tMerchant === normMerchant || tMerchant.includes(normMerchant) || normMerchant.includes(tMerchant);
+        if (!matches) return false;
+      }
+
+      // 4. Check Installment if present (分割回次がある場合、既存側の回次情報と比較)
+      if (normInst) {
+        const tAll = cleanMerchantForMatch((t.memo || '') + ' ' + (t.merchant || '') + ' ' + (t.product_name || ''));
+        const hasAnyInst = /(?:\d+回目|分割\d+回)/.test(tAll);
+        if (hasAnyInst && !tAll.includes(normInst)) {
+          // 既存に異なる回次表記があれば重複とはみなさない
+          return false;
+        }
+      }
+
+      return true;
     });
   }
 
@@ -3671,10 +3704,10 @@
     return -1;
   }
 
-  // Native High-Accuracy PDF Stream & Coordinate Extraction Engine (100% Mobile Safe & Offline)
+  // Native High-Accuracy PDF Stream & Coordinate Extraction Engine (100% Mobile Safe & Offline, Page-aware)
   async function extractTextFromPDFNative(arrayBuffer) {
     const bytes = new Uint8Array(arrayBuffer);
-    const tokens = [];
+    const pagesTokens = [];
 
     // Binary sequences: 'stream' = [115, 116, 114, 101, 97, 109], 'endstream' = [101, 110, 100, 115, 116, 114, 101, 97, 109]
     const streamSeq = [115, 116, 114, 101, 97, 109];
@@ -3709,6 +3742,7 @@
         const streamText = decodeStreamBytes(targetBytes);
 
         if (streamText) {
+          const pageTokens = [];
           // Extract SVF JavaPrint text coordinates: X Y Td(string) Tj
           const svfMatches = streamText.matchAll(/([0-9.-]+)\s+([0-9.-]+)\s+Td\s*\(([^)]*)\)\s*Tj/g);
           for (const m of svfMatches) {
@@ -3716,21 +3750,25 @@
             const y = parseFloat(m[2]) || 0;
             const str = m[3].replace(/\\([()\\])/g, '$1');
             if (str.trim()) {
-              tokens.push({ x, y, str });
+              pageTokens.push({ x, y, str });
             }
           }
 
           // Extract Standard PDF coordinates: X Y Td/Tm ... (string) Tj
-          if (tokens.length === 0) {
+          if (pageTokens.length === 0) {
             const stdMatches = streamText.matchAll(/(?:([0-9.-]+)\s+([0-9.-]+)\s+(?:Td|Tm)[\s\S]*?)?\(([^)]*)\)\s*(?:Tj|'|")/g);
             for (const m of stdMatches) {
               const x = m[1] ? parseFloat(m[1]) : 0;
               const y = m[2] ? parseFloat(m[2]) : 0;
               const str = m[3].replace(/\\([()\\])/g, '$1');
               if (str.trim()) {
-                tokens.push({ x, y, str });
+                pageTokens.push({ x, y, str });
               }
             }
+          }
+
+          if (pageTokens.length > 0) {
+            pagesTokens.push(pageTokens);
           }
         }
       }
@@ -3738,41 +3776,54 @@
       idx = e + 9;
     }
 
-    if (tokens.length === 0) {
+    if (pagesTokens.length === 0) {
       return '';
     }
 
-    // Group text tokens by vertical Y position (tolerance of ±8px)
-    const rowsMap = new Map();
-    tokens.forEach(tok => {
-      let matchedY = null;
-      for (const key of rowsMap.keys()) {
-        if (Math.abs(key - tok.y) <= 8) {
-          matchedY = key;
-          break;
+    const allPageLines = [];
+    const seenStreamFingerprints = new Set();
+
+    // Process each stream/page independently so coordinates from different pages never mix!
+    for (const tokens of pagesTokens) {
+      if (tokens.length === 0) continue;
+
+      // Fingerprint this stream to prevent reading duplicate/reused content streams twice
+      const fp = tokens.slice(0, 10).map(t => `${t.x.toFixed(1)},${t.y.toFixed(1)},${t.str}`).join('|');
+      if (seenStreamFingerprints.has(fp)) continue;
+      seenStreamFingerprints.add(fp);
+
+      const rowsMap = new Map();
+      tokens.forEach(tok => {
+        let matchedY = null;
+        for (const key of rowsMap.keys()) {
+          if (Math.abs(key - tok.y) <= 8) {
+            matchedY = key;
+            break;
+          }
         }
-      }
-      if (matchedY === null) {
-        matchedY = tok.y;
-        rowsMap.set(matchedY, []);
-      }
-      rowsMap.get(matchedY).push(tok);
-    });
+        if (matchedY === null) {
+          matchedY = tok.y;
+          rowsMap.set(matchedY, []);
+        }
+        rowsMap.get(matchedY).push(tok);
+      });
 
-    // Sort rows by Y coordinate descending (top of page to bottom)
-    const sortedY = Array.from(rowsMap.keys()).sort((a, b) => b - a);
-    const resultLines = [];
+      // Sort rows by Y coordinate descending (top to bottom of page)
+      const sortedY = Array.from(rowsMap.keys()).sort((a, b) => b - a);
+      sortedY.forEach(yKey => {
+        const rowItems = rowsMap.get(yKey);
+        rowItems.sort((a, b) => a.x - b.x);
+        const rowText = rowItems.map(it => it.str.trim()).filter(Boolean).join(' ');
+        if (rowText) {
+          // Avoid appending identical consecutive rows caused by PDF text shadowing/bolding
+          if (allPageLines.length === 0 || allPageLines[allPageLines.length - 1] !== rowText) {
+            allPageLines.push(rowText);
+          }
+        }
+      });
+    }
 
-    sortedY.forEach(yKey => {
-      const rowItems = rowsMap.get(yKey);
-      rowItems.sort((a, b) => a.x - b.x);
-      const rowText = rowItems.map(it => it.str.trim()).filter(Boolean).join(' ');
-      if (rowText) {
-        resultLines.push(rowText);
-      }
-    });
-
-    return resultLines.join('\n');
+    return allPageLines.join('\n');
   }
 
   // Unified PDF Text Extractor (Dual-Engine: Native SVF/Shift-JIS + PDF.js, Never Throws)
@@ -3781,10 +3832,7 @@
     try {
       const nativeText = await extractTextFromPDFNative(arrayBuffer);
       if (nativeText && nativeText.trim().length > 0) {
-        const testItems = parseCreditCardPDFText(nativeText);
-        if (testItems.length > 0) {
-          return nativeText;
-        }
+        return nativeText;
       }
     } catch (nativeErr) {
       console.warn('Native PDF extract warning, trying PDF.js:', nativeErr);
@@ -3854,21 +3902,51 @@
     }
   }
 
+  // Helper to count how many matching transactions already exist in the database
+  function getExistingDbMatchesCount(date, merchant, amount) {
+    if (!appState || !Array.isArray(appState.transactions)) return 0;
+    const cleanTargetM = cleanMerchantForMatch(merchant);
+    const targetAmt = Math.round(amount);
+    let count = 0;
+    for (const tx of appState.transactions) {
+      if (tx.isDeleted) continue;
+      if (tx.date === date && Math.round(tx.amount) === targetAmt) {
+        const txMerchant = cleanMerchantForMatch(tx.merchant || tx.description || '');
+        const txName = cleanMerchantForMatch(tx.name || '');
+        if (txName === cleanTargetM || txMerchant === cleanTargetM || txMerchant.includes(cleanTargetM) || cleanTargetM.includes(txMerchant)) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
   // Parse Credit Card PDF Extracted Text (Rakuten Card, JCB, Vpass, SMBC, Apple, Amazon, etc.)
   function parseCreditCardPDFText(rawText) {
-    if (!rawText) return [];
+    if (!rawText) return { items: [], duplicateCount: 0, totalDetected: 0 };
     const rawLines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    if (rawLines.length === 0) return [];
+    if (rawLines.length === 0) return { items: [], duplicateCount: 0, totalDetected: 0 };
 
-    const items = [];
-    const skipDupEl = document.getElementById('csv-skip-duplicates-check');
-    const skipDuplicates = skipDupEl ? skipDupEl.checked : true;
+    const cleanItems = [];
+    let duplicateCount = 0;
+    let totalDetected = 0;
+    const seenMapInBatch = new Map();
 
     for (let i = 0; i < rawLines.length; i++) {
       const line = rawLines[i];
 
-      // 1. Transaction row date check: YYYY/MM/DD, YYYY-MM-DD, YYYY年MM月DD日, R8/08/10
-      const dateMatch = line.match(/(?:20\d{2}[./年-]\d{1,2}[./月-]\d{1,2}(?:日)?|(?:R|令和)\s*\d{1,2}[./年-]\d{1,2}[./月-]\d{1,2}(?:日)?)/i);
+      // Skip identical consecutive raw lines (e.g. shadowed text in PDF)
+      if (i > 0 && line === rawLines[i - 1]) {
+        continue;
+      }
+
+      // Exclude future payment schedules, projection tables, and balance changes (お支払予定表, ご請求予定金額, お支払い後残高 etc.)
+      if (/お支払予定表|ご請求予定金額|お支払い後残高|残高推移|ご請求年月|最大半年先までのお支払/i.test(line)) {
+        continue;
+      }
+
+      // 1. Transaction row date check: STRICT YYYY/MM/DD, YYYY-MM-DD, YYYY年MM月DD日 (Must have Year, Month, Day; no YYYY/MM only!)
+      const dateMatch = line.match(/\b(?:20\d{2}[./年-]\d{1,2}[./月-]\d{1,2}(?:日)?|(?:R|令和)\s*\d{1,2}[./年-]\d{1,2}[./月-]\d{1,2}(?:日)?)\b/i);
       if (!dateMatch) continue;
 
       // Skip non-transaction header/meta lines (invoice summary, bank debit info, etc.)
@@ -3880,10 +3958,13 @@
       const date = normalizeDateString(rawDate);
       let rest = line.replace(rawDate, ' ').trim();
 
+      // Normalize store identifier e.g. "利用国 US" -> "US" so store becomes "X CORP. PAID FEATURE US"
+      rest = rest.replace(/利用国\s*([A-Z]{2})/g, '$1');
+
       // 2. Extract Merchant Name
-      // Merchant appears before payment terms (本人, 家族, 利用国, 1回払い, 分割, リボ, ボーナス)
+      // Merchant appears before payment terms (本人, 家族, 1回払い, 分割, リボ, ボーナス)
       let merchant = '';
-      const merchantMatch = rest.match(/^(.*?)(?:\s+(?:利用国|本人|家族|1\s*回払い|分割|リボ|ボーナス|$))/);
+      const merchantMatch = rest.match(/^(.*?)(?:\s+(?:本人|家族|1\s*回払い|分割|リボ|ボーナス|$))/);
       if (merchantMatch && merchantMatch[1].trim().length >= 2) {
         merchant = merchantMatch[1].trim();
       } else {
@@ -3898,7 +3979,7 @@
 
       // Clean merchant string
       merchant = merchant
-        .replace(/(?:利用国\s*[A-Z]{2}|本人\*?|家族\*?|1\s*回払い|分割\s*\d+\s*回払い|\(\s*\d+\s*回目|ボーナス|リボ|一括)/g, '')
+        .replace(/(?:本人\*?|家族\*?|1\s*回払い|分割\s*\d+\s*回払い|\(\s*\d+\s*回目|ボーナス|リボ|一括)/g, '')
         .replace(/^[0-9\s\-:.]+|[0-9\s\-:.]+$/g, '')
         .replace(/\s+/g, ' ')
         .trim();
@@ -3907,20 +3988,40 @@
         merchant = 'カード利用店舗';
       }
 
-      // 3. Extract Amount
-      // Strip payment terms and symbols before checking amounts
-      const cleanRest = rest.replace(/(?:利用国\s*[A-Z]{2}|本人\*?|家族\*?|1\s*回払い|分割\s*\d+\s*回払い|\(\s*\d+\s*回目|ボーナス|リボ|一括)/g, ' ');
+      // 2-B. Extract Installment / Split Payment Details (分割回次、リボ等)
+      let installment = '';
+      const instMatch = rest.match(/(?:分割\s*(\d+)\s*回(?:払い)?\s*(?:\(\s*(\d+)\s*回目(?:\s*\))?)?|\(\s*(\d+)\s*回目\s*\)|(\d+)\s*回目|ボーナス|リボ)/);
+      if (instMatch) {
+        if (instMatch[1] && instMatch[2]) {
+          installment = `分割${instMatch[1]}回(${instMatch[2]}回目)`;
+        } else if (instMatch[2] || instMatch[3] || instMatch[4]) {
+          const round = instMatch[2] || instMatch[3] || instMatch[4];
+          installment = `${round}回目`;
+        } else if (instMatch[0]) {
+          installment = instMatch[0].trim();
+        }
+      }
 
-      const numMatches = Array.from(cleanRest.matchAll(/(?:^|\s)([¥￥]?\s*[\d]{1,3}(?:,\d{3})+|[¥￥]\s*\d+|\b\d{2,7}円?)(?:\s|$)/g));
+      // 3. Extract Amount
+      // Clean space or punctuation fluctuations e.g. "12 000" -> "12000", "3. 300" -> "3300", "3 . 300" -> "3300"
+      let cleanRest = rest
+        .replace(/(\d{1,3})\s+(\d{3})\b/g, '$1$2')
+        .replace(/(\d{1,3})\s*[\.]\s*(\d{3})\b/g, '$1$2')
+        .replace(/(?:本人\*?|家族\*?|1\s*回払い|分割\s*\d+\s*回払い|\(\s*\d+\s*回目|ボーナス|リボ|一括)/g, ' ');
+
+      const tokens = cleanRest.split(/\s+/);
       const nonZeroNums = [];
-      for (const nm of numMatches) {
-        const val = normalizeAmount(nm[1]);
-        if (val > 0) nonZeroNums.push(val);
+      for (const tok of tokens) {
+        const rawNum = tok.replace(/[¥￥円,]/g, '').trim();
+        if (/^\d{2,8}$/.test(rawNum)) {
+          const val = parseInt(rawNum, 10);
+          if (val > 0) nonZeroNums.push(val);
+        }
       }
 
       let amount = 0;
       if (rest.includes('分割') || rest.includes('リボ')) {
-        // In Rakuten Card split payments (e.g. Amazon split, notebook marketing, mouse computer):
+        // In Rakuten Card split payments:
         // Columns: [ - ] [ 0 ] [ 支払総額 ] [ 当月請求額 ] [ 当月支払額 ] [ 翌月繰越 ]
         // The monthly billed amount (当月請求額) is the second to last non-zero number
         if (nonZeroNums.length >= 2) {
@@ -3936,26 +4037,48 @@
       }
 
       if (amount <= 0) continue;
+      totalDetected++;
 
-      // Automatic Category Classification
+      // Append installment info to merchant if detected
+      let displayMerchant = merchant;
+      if (installment && !displayMerchant.includes(installment)) {
+        displayMerchant += ` (${installment})`;
+      }
+
+      // 【自動重複除外チェック（保存前バックエンド処理）】
+      // ユーザー要件:
+      // 「同じ日・同じ金額の明細が複数ある場合でも、1回の取り込み内の別明細としては残す。同じ取り込みデータの二重登録だけを防ぐ」
+      const matchKey = `${date}_${Math.round(amount)}_${cleanMerchantForMatch(displayMerchant)}`;
+      const seenCountInBatch = (seenMapInBatch.get(matchKey) || 0) + 1;
+      seenMapInBatch.set(matchKey, seenCountInBatch);
+
+      const dbMatchesCount = getExistingDbMatchesCount(date, displayMerchant, amount);
+
+      // もし今回のファイル内での出現回数(seenCountInBatch)が、既存DBに既に存在する件数以下なら「既に登録済み」と判定して自動スキップ
+      // DBに1件あり、ファイルに2件ある場合：1件目はスキップ、2件目は新規取り込み！
+      if (seenCountInBatch <= dbMatchesCount) {
+        duplicateCount++;
+        continue;
+      }
+
+      // 重複のないユニークな新規明細のみをリストに登録
       const categoryId = detectCategoryFromMerchant(merchant);
-
-      // Duplicate Check: Date + Merchant + Amount
-      const isDup = isTransactionDuplicate(date, merchant, amount);
-
-      items.push({
+      cleanItems.push({
         id: 'pdf_row_' + i + '_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4),
         date,
-        merchant,
+        merchant: displayMerchant,
+        installment,
         amount,
         category_id: categoryId,
-        isDuplicate: isDup,
-        selected: isDup && skipDuplicates ? false : true,
+        isDuplicate: false,
+        selected: true,
         source: 'credit_card_pdf'
       });
     }
 
-    return items;
+    cleanItems.duplicateCount = duplicateCount;
+    cleanItems.totalDetected = totalDetected;
+    return { items: cleanItems, duplicateCount, totalDetected };
   }
 
   function parseCSVLine(line) {
@@ -4029,9 +4152,10 @@
       merchantCol = [0, 1, 2, 3].find(idx => idx !== dateCol && idx !== amountCol) || 1;
     }
 
-    const items = [];
-    const skipDupEl = document.getElementById('csv-skip-duplicates-check');
-    const skipDuplicates = skipDupEl ? skipDupEl.checked : true;
+    const cleanItems = [];
+    let duplicateCount = 0;
+    let totalDetected = 0;
+    const seenMapInBatch = new Map();
 
     for (let i = startIndex; i < lines.length; i++) {
       const cols = parseCSVLine(lines[i]);
@@ -4047,6 +4171,7 @@
       const date = normalizeDateString(rawDate);
       const amount = normalizeAmount(rawAmount);
       if (amount <= 0) continue;
+      totalDetected++;
 
       let merchant = rawMerchant.replace(/[\t\r\n]+/g, ' ').trim();
       merchant = merchant.replace(/^[０-９A-Z\s]+(?=[^\s])/i, '').trim() || rawMerchant;
@@ -4060,21 +4185,37 @@
         categoryId = detectCategoryFromMerchant(merchant);
       }
 
-      const isDup = isTransactionDuplicate(date, merchant, amount);
+      // 【自動重複除外チェック（同一ファイル内複数明細は維持、DB登録済みのみ重複スキップ）】
+      const matchKey = `${date}_${Math.round(amount)}_${cleanMerchantForMatch(merchant)}`;
+      const seenCountInBatch = (seenMapInBatch.get(matchKey) || 0) + 1;
+      seenMapInBatch.set(matchKey, seenCountInBatch);
 
-      items.push({
+      const dbMatchesCount = getExistingDbMatchesCount(date, merchant, amount);
+      if (seenCountInBatch <= dbMatchesCount) {
+        duplicateCount++;
+        continue;
+      }
+
+      if (isDup) {
+        duplicateCount++;
+        continue;
+      }
+
+      cleanItems.push({
         id: 'csv_row_' + i + '_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 4),
         date,
         merchant,
         amount,
         category_id: categoryId,
-        isDuplicate: isDup,
-        selected: isDup && skipDuplicates ? false : true,
+        isDuplicate: false,
+        selected: true,
         source: 'credit_card_csv'
       });
     }
 
-    return items;
+    cleanItems.duplicateCount = duplicateCount;
+    cleanItems.totalDetected = totalDetected;
+    return { items: cleanItems, duplicateCount, totalDetected };
   }
 
   function openCsvImportModal() {
@@ -4115,55 +4256,62 @@
     if (modal) modal.classList.add('hidden');
   }
 
+  // Processing lock flags to guarantee single execution (Zero duplication guarantee)
+  let isCardFileProcessing = false;
+  let isSavingImport = false;
+
   // Unified File Handler for both PDF and CSV
   async function handleIncomingCardFile(file) {
     if (!file) return;
 
+    // Strict lock: Prevent concurrent or duplicate reading (e.g. drop + change double fire)
+    if (isCardFileProcessing) {
+      console.warn('Card file import is already processing. Ignoring duplicate call.');
+      return;
+    }
+    isCardFileProcessing = true;
+
     const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
 
-    if (isPdf) {
-      showToast('PDF明細書を読み込み・テキスト解析中...');
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        try {
-          const buffer = e.target.result;
-          const rawText = await extractTextFromPDF(buffer);
-          const items = parseCreditCardPDFText(rawText);
-          processCardItems(items, 'credit_card_pdf');
-        } catch (err) {
-          console.error('PDF Read Error:', err);
-          alert('PDF明細書の読み込み中にエラーが発生しました。\n' + (err && err.message ? err.message : 'ファイル形式をご確認ください。'));
+    try {
+      if (isPdf) {
+        showToast('PDF明細書を読み込み・解析中...');
+        const buffer = await file.arrayBuffer();
+        const rawText = await extractTextFromPDF(buffer);
+        if (!rawText || !rawText.trim()) {
+          throw new Error('PDFからテキストを抽出できませんでした。\n（画像のみのスキャンPDF、またはパスワード保護されたPDFの可能性があります）');
         }
-      };
-      reader.onerror = (e) => {
-        console.error('FileReader error:', e);
-        alert('ファイルの読み込みに失敗しました。');
-      };
-      reader.readAsArrayBuffer(file);
-    } else {
-      // CSV File Handler
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const buffer = e.target.result;
-          let text = '';
-          try {
-            text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-          } catch (err) {
-            text = new TextDecoder('shift-jis').decode(buffer);
-          }
-          const items = parseCreditCardCSV(text);
-          processCardItems(items, 'credit_card_csv');
-        } catch (err) {
-          console.error('CSV Read Error:', err);
-          alert('CSV明細書の読み込み中にエラーが発生しました。\n' + (err && err.message ? err.message : ''));
+        const items = parseCreditCardPDFText(rawText);
+        if (items.totalDetected === 0) {
+          throw new Error('PDFから利用明細（YYYY/MM/DD形式の日付・店名・金額）が見つかりませんでした。\nクレジットカード会社の明細書PDFであることをご確認ください。');
         }
-      };
-      reader.onerror = (e) => {
-        console.error('FileReader error:', e);
-        alert('ファイルの読み込みに失敗しました。');
-      };
-      reader.readAsArrayBuffer(file);
+        processCardItems(items, 'credit_card_pdf');
+      } else {
+        // CSV File Handler
+        showToast('CSV明細書を読み込み・解析中...');
+        const buffer = await file.arrayBuffer();
+        let text = '';
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+        } catch (err) {
+          text = new TextDecoder('shift-jis').decode(buffer);
+        }
+        const items = parseCreditCardCSV(text);
+        if (items.totalDetected === 0) {
+          throw new Error('CSVから利用明細（日付・店名・金額）が見つかりませんでした。\nファイルの列構成をご確認ください。');
+        }
+        processCardItems(items, 'credit_card_csv');
+      }
+    } catch (err) {
+      console.error('File Read/Parse Error:', err);
+      alert('【明細書の読み込みエラー】\n' + (err && err.message ? err.message : 'ファイル形式をご確認ください。'));
+    } finally {
+      // Clear file input value to allow selecting same file again and release lock
+      const fileInput = document.getElementById('csv-file-input');
+      if (fileInput) fileInput.value = '';
+      setTimeout(() => {
+        isCardFileProcessing = false;
+      }, 500);
     }
   }
 
@@ -4203,11 +4351,28 @@
     processCardItems(items, 'credit_card_csv');
   }
 
-  // Common Processor for Parsed Items (Auto-save + Preview Table)
-  function processCardItems(items, source = 'credit_card_pdf') {
-    parsedCsvItems = items;
+  let lastImportDedupeStats = { duplicateCount: 0, totalDetected: 0, newCount: 0 };
 
-    if (parsedCsvItems.length === 0) {
+  // Common Processor for Parsed Items (Auto-save + Clean Preview Table)
+  function processCardItems(parsedResult, source = 'credit_card_pdf') {
+    let items = [];
+    let duplicateCount = 0;
+    let totalDetected = 0;
+
+    if (Array.isArray(parsedResult)) {
+      items = parsedResult.filter(it => !it.isDuplicate);
+      duplicateCount = parsedResult.duplicateCount !== undefined ? parsedResult.duplicateCount : (parsedResult.length - items.length);
+      totalDetected = parsedResult.totalDetected !== undefined ? parsedResult.totalDetected : parsedResult.length;
+    } else if (parsedResult && typeof parsedResult === 'object') {
+      items = parsedResult.items || [];
+      duplicateCount = parsedResult.duplicateCount || 0;
+      totalDetected = parsedResult.totalDetected || (items.length + duplicateCount);
+    }
+
+    parsedCsvItems = items;
+    lastImportDedupeStats = { duplicateCount, totalDetected, newCount: items.length };
+
+    if (totalDetected === 0) {
       alert('明細データが見つかりませんでした。PDFまたはCSVの形式をご確認ください。');
       return;
     }
@@ -4220,17 +4385,18 @@
     const autoSaveEl = document.getElementById('card-auto-save-check');
     const autoSave = autoSaveEl ? autoSaveEl.checked : true;
 
-    const selectedItems = parsedCsvItems.filter(it => it.selected);
-    const totalCount = parsedCsvItems.length;
-    const dupCount = parsedCsvItems.filter(it => it.isDuplicate).length;
-
-    if (autoSave && selectedItems.length > 0) {
-      executeCsvImport(true); // Auto-save into database immediately
-      showToast(`${source === 'credit_card_pdf' ? 'PDF' : 'CSV'}から利用明細 ${selectedItems.length}件をデータベースに自動登録しました (重複スキップ: ${dupCount}件)`);
-    } else if (dupCount === totalCount) {
-      showToast(`すべての明細 (${totalCount}件) は既にデータベースに登録済みです (重複スキップ)`);
+    if (items.length > 0) {
+      if (autoSave) {
+        executeCsvImport(true); // 自動保存を実行
+        const dupNotice = duplicateCount > 0 ? ` (重複 ${duplicateCount}件は自動除外済み)` : '';
+        showToast(`${source === 'credit_card_pdf' ? 'PDF' : 'CSV'}から新規明細 ${items.length}件を自動登録しました${dupNotice}`);
+      } else {
+        const dupNotice = duplicateCount > 0 ? ` (重複 ${duplicateCount}件は自動除外済み)` : '';
+        showToast(`${source === 'credit_card_pdf' ? 'PDF' : 'CSV'}から新規明細 ${items.length}件を検出しました${dupNotice}`);
+      }
     } else {
-      showToast(`${source === 'credit_card_pdf' ? 'PDF' : 'CSV'}から利用明細 ${totalCount}件を検出しました`);
+      // 全件重複だった場合（新規登録ゼロ）
+      showToast(`読み込んだ明細（全${totalDetected}件）はすべて登録済みのため、重複として自動除外しました（二重登録ゼロ）`);
     }
   }
 
@@ -4239,11 +4405,28 @@
     if (!tbody) return;
     tbody.innerHTML = '';
 
+    if (parsedCsvItems.length === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td colspan="6" style="text-align:center; padding:36px 16px; background:var(--surface-1);">
+          <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+            <span class="material-symbols-rounded" style="color:#22c55e; font-size:32px;">check_circle</span>
+            <strong style="color:var(--text-primary); font-size:14px;">すべての明細がすでに登録済みです</strong>
+            <span style="font-size:12px; color:var(--text-muted); max-width:440px; line-height:1.5;">
+              読み込まれた明細（全${lastImportDedupeStats.totalDetected}件）は二重登録を防ぐため、すべて自動で除外（スキップ）されました。<br>手動で重複削除ボタンを押す必要はありません。
+            </span>
+          </div>
+        </td>
+      `;
+      tbody.appendChild(tr);
+      updateConfirmCsvBtn();
+      return;
+    }
+
     const expenseCategories = appState.categories.filter(c => c.type === 'expense');
 
     parsedCsvItems.forEach(item => {
       const tr = document.createElement('tr');
-      if (item.isDuplicate) tr.classList.add('is-duplicate');
 
       let catOptionsHtml = '';
       expenseCategories.forEach(c => {
@@ -4269,7 +4452,7 @@
           ¥${item.amount.toLocaleString('ja-JP')}
         </td>
         <td style="text-align:center;">
-          <span class="badge-status-${item.isDuplicate ? 'dup' : 'new'}">${item.isDuplicate ? '重複' : '新規'}</span>
+          <span class="badge-status-new">新規登録</span>
         </td>
       `;
 
@@ -4306,9 +4489,9 @@
   }
 
   function updateConfirmCsvBtn() {
-    const total = parsedCsvItems.length;
-    const newCount = parsedCsvItems.filter(it => !it.isDuplicate).length;
-    const dupCount = parsedCsvItems.filter(it => it.isDuplicate).length;
+    const total = lastImportDedupeStats.totalDetected || parsedCsvItems.length;
+    const newCount = parsedCsvItems.length;
+    const dupCount = lastImportDedupeStats.duplicateCount || 0;
 
     const selectedItems = parsedCsvItems.filter(it => it.selected);
     const selectedCount = selectedItems.length;
@@ -4329,7 +4512,8 @@
 
     if (confirmBtn && confirmLabel) {
       confirmBtn.disabled = selectedCount === 0;
-      confirmLabel.textContent = `データベースに保存 (${selectedCount}件)`;
+      const dupSuffix = dupCount > 0 ? ` (重複スキップ: ${dupCount}件)` : '';
+      confirmLabel.textContent = `データベースに保存 (${selectedCount}件${dupSuffix})`;
     }
 
     const masterCheck = document.getElementById('csv-master-check');
@@ -4339,49 +4523,63 @@
     }
   }
 
-  // Execute Database Registration & Deduplication Sync
+  // Execute Database Registration & Deduplication Sync (Strict Single Execution Lock)
   function executeCsvImport(keepModalOpen = false) {
-    const selectedItems = parsedCsvItems.filter(it => it.selected);
+    if (isSavingImport) {
+      console.warn('Import save is already running. Preventing duplicate execution.');
+      return;
+    }
+
+    // Only take items that are selected AND have not been saved yet!
+    const selectedItems = parsedCsvItems.filter(it => it.selected && !it.saved);
     if (selectedItems.length === 0) return;
 
-    const accSelect = document.getElementById('csv-account-select');
-    const targetAccountId = (accSelect && accSelect.value) ? accSelect.value : 'acc_card';
-    const targetAccount = getAccountById(targetAccountId);
-    const cardAccountName = targetAccount ? targetAccount.name : 'クレジットカード';
+    isSavingImport = true;
+    try {
+      const accSelect = document.getElementById('csv-account-select');
+      const targetAccountId = (accSelect && accSelect.value) ? accSelect.value : 'acc_card';
+      const targetAccount = getAccountById(targetAccountId);
+      const cardAccountName = targetAccount ? targetAccount.name : 'クレジットカード';
 
-    selectedItems.forEach(item => {
-      const newTx = {
-        id: generateUUID(),
-        type: 'expense',
-        amount: item.amount,
-        date: item.date,
-        category_id: item.category_id,
-        account_id: targetAccountId,
-        merchant: item.merchant,
-        memo: item.merchant,
-        tags: ['クレジットカード', item.source === 'credit_card_pdf' ? 'PDF取込' : 'CSV取込', cardAccountName],
-        source: item.source || 'credit_card_pdf',
-        user_verified: true,
-        card_hash: `${item.date}_${item.merchant}_${item.amount}`,
-        created_at: new Date().toISOString()
-      };
+      selectedItems.forEach(item => {
+        // Mark as saved immediately to prevent any second pass
+        item.saved = true;
+        item.isDuplicate = true;
+        item.selected = false;
 
-      applyAccountBalanceChange(newTx);
-      appState.transactions.unshift(newTx);
+        const newTx = {
+          id: generateUUID(),
+          type: 'expense',
+          amount: item.amount,
+          date: item.date,
+          category_id: item.category_id,
+          account_id: targetAccountId,
+          merchant: item.merchant,
+          memo: item.merchant,
+          tags: ['クレジットカード', item.source === 'credit_card_pdf' ? 'PDF取込' : 'CSV取込', cardAccountName],
+          source: item.source || 'credit_card_pdf',
+          user_verified: true,
+          card_hash: `${item.date}_${item.merchant}_${item.amount}`,
+          created_at: new Date().toISOString()
+        };
 
-      // Once inserted into DB, update state in table to duplicate / unselected
-      item.isDuplicate = true;
-      item.selected = false;
-    });
+        applyAccountBalanceChange(newTx);
+        appState.transactions.unshift(newTx);
+      });
 
-    saveStateToStorage();
-    renderApp();
-    renderCsvPreviewTable();
-    updateConfirmCsvBtn();
+      saveStateToStorage();
+      renderApp();
+      renderCsvPreviewTable();
+      updateConfirmCsvBtn();
 
-    if (!keepModalOpen) {
-      closeCsvImportModal();
-      showToast(`クレジットカード明細 ${selectedItems.length}件をデータベースに保存しました`);
+      if (!keepModalOpen) {
+        closeCsvImportModal();
+        const dupCount = lastImportDedupeStats.duplicateCount || 0;
+        const dupSuffix = dupCount > 0 ? ` (重複 ${dupCount}件は自動除外済み)` : '';
+        showToast(`クレジットカード明細 ${selectedItems.length}件をデータベースに保存しました${dupSuffix}`);
+      }
+    } finally {
+      isSavingImport = false;
     }
   }
 
@@ -4407,28 +4605,46 @@
     const fileInput = document.getElementById('csv-file-input');
 
     if (dropzone && fileInput) {
-      dropzone.addEventListener('click', () => fileInput.click());
+      // Prevent bubbling from input to dropzone
+      fileInput.addEventListener('click', (e) => {
+        e.stopPropagation();
+      });
+
+      dropzone.addEventListener('click', (e) => {
+        if (e.target !== fileInput) {
+          fileInput.click();
+        }
+      });
 
       dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
+        e.stopPropagation();
         dropzone.classList.add('drag-over');
       });
 
-      dropzone.addEventListener('dragleave', () => {
+      dropzone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         dropzone.classList.remove('drag-over');
       });
 
       dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
+        e.stopPropagation();
         dropzone.classList.remove('drag-over');
-        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-          handleIncomingCardFile(e.dataTransfer.files[0]);
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          const droppedFile = e.dataTransfer.files[0];
+          // Clear input value to prevent subsequent synthetic change event
+          fileInput.value = '';
+          handleIncomingCardFile(droppedFile);
         }
       });
 
       fileInput.addEventListener('change', (e) => {
+        e.stopPropagation();
         if (e.target.files && e.target.files.length > 0) {
-          handleIncomingCardFile(e.target.files[0]);
+          const selectedFile = e.target.files[0];
+          handleIncomingCardFile(selectedFile);
         }
       });
     }
@@ -4484,6 +4700,258 @@
           if (item) chk.checked = item.selected;
         });
         updateConfirmCsvBtn();
+      });
+    }
+  }
+
+  // ==================================================
+  // 8-F. DUPLICATE TRANSACTION CLEANUP & RESOLUTION ENGINE
+  // ==================================================
+
+  let duplicateCandidateSelection = new Set();
+
+  function detectDuplicateTransactions() {
+    const groups = {};
+    appState.transactions.forEach(t => {
+      const normM = cleanMerchantForMatch(t.merchant || t.product_name || t.memo || 'unnamed');
+      const numA = Math.round(Number(t.amount) || 0);
+      const key = `${t.date}_${numA}_${normM}_${t.type}`;
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(t);
+    });
+
+    const duplicateGroups = [];
+    Object.keys(groups).forEach(key => {
+      if (groups[key].length > 1) {
+        duplicateGroups.push({
+          key,
+          date: groups[key][0].date,
+          amount: groups[key][0].amount,
+          merchant: groups[key][0].merchant || groups[key][0].product_name || groups[key][0].memo || '不明',
+          type: groups[key][0].type,
+          items: groups[key]
+        });
+      }
+    });
+
+    duplicateGroups.sort((a, b) => b.date.localeCompare(a.date));
+    return duplicateGroups;
+  }
+
+  function openDuplicateCleanupModal() {
+    duplicateCandidateSelection.clear();
+    const groups = detectDuplicateTransactions();
+
+    // Default: Select all duplicates except the 1st (kept) transaction in each group
+    groups.forEach(group => {
+      for (let i = 1; i < group.items.length; i++) {
+        duplicateCandidateSelection.add(group.items[i].id);
+      }
+    });
+
+    renderDuplicateCleanupModal(groups);
+
+    const modal = document.getElementById('duplicate-cleanup-modal');
+    if (modal) modal.classList.remove('hidden');
+    applyOfflineIconFallbacks();
+  }
+
+  function closeDuplicateCleanupModal() {
+    const modal = document.getElementById('duplicate-cleanup-modal');
+    if (modal) modal.classList.add('hidden');
+    duplicateCandidateSelection.clear();
+  }
+
+  function renderDuplicateCleanupModal(groups = null) {
+    if (!groups) groups = detectDuplicateTransactions();
+
+    const bannerEl = document.getElementById('dup-summary-banner');
+    const containerEl = document.getElementById('dup-groups-container');
+
+    let totalDuplicates = 0;
+    groups.forEach(g => { totalDuplicates += (g.items.length - 1); });
+
+    if (bannerEl) {
+      if (groups.length === 0) {
+        bannerEl.className = 'dup-summary-banner is-clean';
+        bannerEl.innerHTML = `
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="material-symbols-rounded" style="color:#22c55e;">check_circle</span>
+            <strong>データベース内に重複した明細は見つかりませんでした。</strong>
+          </div>
+          <p style="margin:4px 0 0 28px; color:var(--text-secondary); font-size:12px;">すべての明細が正常に管理されています。</p>
+        `;
+      } else {
+        bannerEl.className = 'dup-summary-banner';
+        bannerEl.innerHTML = `
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="material-symbols-rounded" style="color:var(--color-expense);">info</span>
+            <strong>データベース内に ${groups.length}組（計${totalDuplicates}件の重複明細）を検出しました。</strong>
+          </div>
+          <p style="margin:4px 0 0 28px; color:var(--text-secondary); font-size:12px;">
+            各組の1件目を「保持」し、2件目以降を「削除候補」として初期選択しています。誤削除を防ぐため内容を確認の上、削除してください。
+          </p>
+        `;
+      }
+    }
+
+    if (containerEl) {
+      if (groups.length === 0) {
+        containerEl.innerHTML = '<div class="empty-placeholder" style="padding:40px 20px; text-align:center;">整理が必要な重複データはありません</div>';
+      } else {
+        containerEl.innerHTML = groups.map(g => {
+          const typeSign = g.type === 'expense' ? '-' : (g.type === 'income' ? '+' : '⇄ ');
+          return `
+            <div class="dup-group-card">
+              <div class="dup-group-header">
+                <div class="dup-group-header-left">
+                  <span>${g.date}</span>
+                  <span>·</span>
+                  <span>${g.merchant}</span>
+                  <span style="font-size:11px; color:var(--text-muted);">(${g.items.length}件検出)</span>
+                </div>
+                <div class="dup-group-header-right">
+                  ${typeSign}¥${Number(g.amount).toLocaleString('ja-JP')}
+                </div>
+              </div>
+              <div class="dup-group-items-list">
+                ${g.items.map((it, itIdx) => {
+                  const isFirst = itIdx === 0;
+                  const isSelected = duplicateCandidateSelection.has(it.id);
+                  const cat = getCategoryById(it.category_id);
+                  const acc = getAccountById(it.account_id);
+                  const srcLabel = it.source === 'credit_card_pdf' ? 'PDF取込' :
+                                   (it.source === 'credit_card_csv' ? 'CSV取込' :
+                                   (it.source === 'ocr' ? 'レシートOCR' :
+                                   (it.source === 'ai' ? 'AI解析' : '手入力')));
+
+                  return `
+                    <div class="dup-item-row ${isSelected ? 'is-candidate' : (isFirst ? 'is-kept' : '')}" data-id="${it.id}">
+                      <div class="dup-item-left">
+                        <input type="checkbox" class="dup-item-check" data-id="${it.id}" ${isSelected ? 'checked' : ''} />
+                        <div class="dup-item-details">
+                          <div class="dup-item-title">
+                            ${it.product_name || it.merchant || cat.name}
+                            ${it.memo ? `<span style="font-size:11px; color:var(--text-muted); font-weight:normal;"> (${it.memo})</span>` : ''}
+                          </div>
+                          <div class="dup-item-sub">
+                            ${acc.name} · ${cat.name} · <span style="border:1px solid var(--border-color); padding:1px 4px; border-radius:3px;">${srcLabel}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="dup-item-right">
+                        ${isFirst ? '<span class="badge-dup-kept">保持する明細</span>' : '<span class="badge-dup-delete">重複明細</span>'}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        containerEl.querySelectorAll('.dup-item-check').forEach(chk => {
+          chk.addEventListener('change', (e) => {
+            const id = e.target.getAttribute('data-id');
+            if (e.target.checked) {
+              duplicateCandidateSelection.add(id);
+            } else {
+              duplicateCandidateSelection.delete(id);
+            }
+            updateDuplicateCleanupUI();
+          });
+        });
+      }
+    }
+
+    updateDuplicateCleanupUI();
+    applyOfflineIconFallbacks();
+  }
+
+  function updateDuplicateCleanupUI() {
+    const executeBtn = document.getElementById('execute-dup-cleanup-btn');
+    const executeLabel = document.getElementById('execute-dup-cleanup-label');
+    const count = duplicateCandidateSelection.size;
+
+    if (executeBtn && executeLabel) {
+      executeBtn.disabled = count === 0;
+      executeLabel.textContent = `選択した重複を削除 (${count}件)`;
+    }
+
+    document.querySelectorAll('.dup-item-row').forEach(row => {
+      const id = row.getAttribute('data-id');
+      const isSelected = duplicateCandidateSelection.has(id);
+      row.classList.toggle('is-candidate', isSelected);
+    });
+  }
+
+  function executeDuplicateCleanup() {
+    const selectedIds = Array.from(duplicateCandidateSelection);
+    if (selectedIds.length === 0) return;
+
+    const confirmMsg = `【重複データの削除確認】\n\n選択された ${selectedIds.length}件 の重複明細をデータベースから削除します。\n\n各明細に連動した口座残高（出金元・振替先口座）も自動で正しく再計算・復元されます。\n\n本当に削除を実行しますか？`;
+    if (!confirm(confirmMsg)) return;
+
+    let deletedCount = 0;
+    selectedIds.forEach(id => {
+      const idx = appState.transactions.findIndex(t => t.id === id);
+      if (idx !== -1) {
+        const deleted = appState.transactions.splice(idx, 1)[0];
+        revertAccountBalance(deleted);
+        deletedCount++;
+      }
+    });
+
+    duplicateCandidateSelection.clear();
+    saveStateToStorage();
+    renderApp();
+
+    showToast(`${deletedCount}件の重複明細を削除・整理しました`);
+    renderDuplicateCleanupModal();
+  }
+
+  function setupDuplicateCleanupEvents() {
+    const bindClick = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', fn);
+    };
+
+    bindClick('settings-dup-cleanup-btn', openDuplicateCleanupModal);
+    bindClick('open-dup-cleanup-from-csv-btn', () => {
+      closeCsvImportModal();
+      openDuplicateCleanupModal();
+    });
+    bindClick('close-dup-cleanup-modal-btn', closeDuplicateCleanupModal);
+    bindClick('cancel-dup-cleanup-btn', closeDuplicateCleanupModal);
+    bindClick('execute-dup-cleanup-btn', executeDuplicateCleanup);
+
+    bindClick('dup-select-all-btn', () => {
+      const groups = detectDuplicateTransactions();
+      duplicateCandidateSelection.clear();
+      groups.forEach(g => {
+        for (let i = 1; i < g.items.length; i++) {
+          duplicateCandidateSelection.add(g.items[i].id);
+        }
+      });
+      document.querySelectorAll('.dup-item-check').forEach(chk => {
+        const id = chk.getAttribute('data-id');
+        chk.checked = duplicateCandidateSelection.has(id);
+      });
+      updateDuplicateCleanupUI();
+    });
+
+    bindClick('dup-deselect-all-btn', () => {
+      duplicateCandidateSelection.clear();
+      document.querySelectorAll('.dup-item-check').forEach(chk => {
+        chk.checked = false;
+      });
+      updateDuplicateCleanupUI();
+    });
+
+    const modal = document.getElementById('duplicate-cleanup-modal');
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeDuplicateCleanupModal();
       });
     }
   }
