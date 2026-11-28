@@ -2,7 +2,7 @@
    Zenith Money - Service Worker (Network First with Offline Fallback)
    ==================================================== */
 
-const CACHE_NAME = 'zenith-money-v27';
+const CACHE_NAME = 'zenith-money-v28';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -11,7 +11,11 @@ const ASSETS_TO_CACHE = [
   './pako_inflate.min.js',
   './manifest.json',
   './icon.svg',
-  './icon-app.jpg'
+  './icon-app.jpg',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
+  './favicon.png'
 ];
 
 // Install Event - Pre-cache essential app shell assets

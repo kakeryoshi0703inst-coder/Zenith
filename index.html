@@ -5,10 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Zenith Money - 次世代家計簿・資産管理</title>
   
-  <!-- PWA Offline Manifest & Icons -->
+  <!-- PWA Offline Manifest & App Icons (iOS, Android, Desktop) -->
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="shortcut icon" href="favicon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Zenith Money">
   <meta name="theme-color" content="#12151E">
   
   <!-- Fonts & Icons (Minimalist Line Icons / 線文字) -->
@@ -40,7 +49,7 @@
     <header class="top-header">
       <div class="header-row-top">
         <div class="logo-container">
-          <img src="icon.svg" alt="Zenith Logo" class="app-header-logo" style="width:28px; height:28px; border-radius:6px; object-fit:contain;" />
+          <img src="icon-192.png" alt="Zenith Logo" class="app-header-logo" onerror="this.onerror=null; this.src='icon-app.jpg';" style="width:28px; height:28px; border-radius:6px; object-fit:cover;" />
           <div class="logo-text">
             <span class="brand-name">Zenith<span class="brand-accent">Money</span></span>
             <span class="brand-tagline">スマート家計・資産</span>

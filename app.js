@@ -618,7 +618,16 @@
     'savings': '<svg class="line-icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10m-3-5h6"/></svg>',
     'flight_takeoff': '<svg class="line-icon-svg" viewBox="0 0 24 24"><path d="M2 17h20M4 13l3.5-3.5L12 11l6-6 2 2-6 6 1.5 4.5L16 19l-4-4-5 1z"/></svg>',
     'shield': '<svg class="line-icon-svg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
-    'account_balance': '<svg class="line-icon-svg" viewBox="0 0 24 24"><line x1="2" y1="21" x2="22" y2="21"/><line x1="4" y1="10" x2="4" y2="18"/><line x1="9" y1="10" x2="9" y2="18"/><line x1="15" y1="10" x2="15" y2="18"/><line x1="20" y1="10" x2="20" y2="18"/><polygon points="12 2 2 7 22 7 12 2"/></svg>'
+    'account_balance': '<svg class="line-icon-svg" viewBox="0 0 24 24"><line x1="2" y1="21" x2="22" y2="21"/><line x1="4" y1="10" x2="4" y2="18"/><line x1="9" y1="10" x2="9" y2="18"/><line x1="15" y1="10" x2="15" y2="18"/><line x1="20" y1="10" x2="20" y2="18"/><polygon points="12 2 2 7 22 7 12 2"/></svg>',
+    'lock': '<svg class="line-icon-svg" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    'shopping_cart': '<svg class="line-icon-svg" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>',
+    'workspace_premium': '<svg class="line-icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.48 13.92 18 22l-6-3-6 3 2.52-8.08"/></svg>',
+    'fact_check': '<svg class="line-icon-svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 11 2 2 4-4m-6 6h6"/></svg>',
+    'leaderboard': '<svg class="line-icon-svg" viewBox="0 0 24 24"><rect x="2" y="10" width="6" height="12" rx="1"/><rect x="9" y="4" width="6" height="18" rx="1"/><rect x="16" y="14" width="6" height="8" rx="1"/></svg>',
+    'image': '<svg class="line-icon-svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+    'psychology': '<svg class="line-icon-svg" viewBox="0 0 24 24"><path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3 6.5V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3.5c1.5-1.5 3-3.5 3-6.5a8 8 0 0 0-8-8z"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0 2.5 2.5 0 0 1-2.5 2.5V13"/></svg>',
+    'done_all': '<svg class="line-icon-svg" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/><polyline points="15 6 11 10"/></svg>',
+    'analytics': '<svg class="line-icon-svg" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>'
   };
 
   let isMaterialFontLoaded = false;
