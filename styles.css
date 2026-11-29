@@ -189,7 +189,7 @@ body {
 }
 
 /* ====================================================
-   TOP HEADER (Mobile 2-Row Fixed Header)
+   TOP HEADER (Mobile 2-Row Fixed Header - Crisp & Sharp)
    ==================================================== */
 .top-header {
   flex-shrink: 0;
@@ -197,12 +197,19 @@ body {
   flex-direction: column;
   gap: 10px;
   padding: 12px 16px;
-  background: var(--surface-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  padding-top: max(12px, env(safe-area-inset-top, 12px)); /* iOSステータスバーとの重なりを防止 */
+  background: var(--bg-shell); /* ぼかし・すりガラスではなく、クリアでシャープなソリッド背景 */
   border-bottom: 1px solid var(--border-color);
   position: relative;
   z-index: 100;
+  /* ぼやけの原因となるbackdrop-filterを完全に撤廃 */
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  /* 文字・UIパーツのくっきり鮮明なアンチエイリアス処理 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  transform: translateZ(0); /* ハードウェアアクセラレーションによるクリスプレンダリング */
 }
 
 .header-row-top {
@@ -230,6 +237,17 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.app-header-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: contain;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  display: block;
+  flex-shrink: 0;
 }
 
 .logo-icon {
