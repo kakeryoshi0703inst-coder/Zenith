@@ -4502,9 +4502,10 @@
     const newCount = parsedCsvItems.length;
     const dupCount = lastImportDedupeStats.duplicateCount || 0;
 
-    const selectedItems = parsedCsvItems.filter(it => it.selected);
-    const selectedCount = selectedItems.length;
-    const selectedAmount = selectedItems.reduce((acc, it) => acc + it.amount, 0);
+    // Items that are selected AND not yet saved
+    const unsavedSelectedItems = parsedCsvItems.filter(it => it.selected && !it.saved);
+    const selectedCount = unsavedSelectedItems.length;
+    const selectedAmount = unsavedSelectedItems.reduce((acc, it) => acc + it.amount, 0);
 
     const totalEl = document.getElementById('csv-stat-total');
     const newEl = document.getElementById('csv-stat-new');
@@ -4520,9 +4521,19 @@
     const confirmLabel = document.getElementById('confirm-csv-import-label');
 
     if (confirmBtn && confirmLabel) {
-      confirmBtn.disabled = selectedCount === 0;
-      const dupSuffix = dupCount > 0 ? ` (重複スキップ: ${dupCount}件)` : '';
-      confirmLabel.textContent = `データベースに保存 (${selectedCount}件${dupSuffix})`;
+      if (selectedCount > 0) {
+        confirmBtn.disabled = false;
+        const dupSuffix = dupCount > 0 ? ` (重複スキップ: ${dupCount}件)` : '';
+        confirmLabel.textContent = `データベースに保存 (${selectedCount}件${dupSuffix})`;
+      } else if (newCount > 0 && parsedCsvItems.every(it => it.saved)) {
+        // すでに自動保存が完了している場合：収支画面への切り替えボタンとしてアクティブにする
+        confirmBtn.disabled = false;
+        confirmLabel.textContent = `保存完了（収支画面を表示）`;
+      } else {
+        // 明細が0件または全件重複
+        confirmBtn.disabled = false;
+        confirmLabel.textContent = total > 0 ? `確認完了（収支画面を表示）` : `閉じる`;
+      }
     }
 
     const masterCheck = document.getElementById('csv-master-check');
@@ -4541,7 +4552,15 @@
 
     // Only take items that are selected AND have not been saved yet!
     const selectedItems = parsedCsvItems.filter(it => it.selected && !it.saved);
-    if (selectedItems.length === 0) return;
+
+    // 未保存明細がない場合でも、ユーザーがボタンを押した場合はモーダルを閉じて収支画面に切り替える
+    if (selectedItems.length === 0) {
+      if (!keepModalOpen) {
+        closeCsvImportModal();
+        switchTab('tab-transactions'); // 収支画面に切り替え
+      }
+      return;
+    }
 
     isSavingImport = true;
     try {
@@ -4583,6 +4602,7 @@
 
       if (!keepModalOpen) {
         closeCsvImportModal();
+        switchTab('tab-transactions'); // 収支画面に切り替え
         const dupCount = lastImportDedupeStats.duplicateCount || 0;
         const dupSuffix = dupCount > 0 ? ` (重複 ${dupCount}件は自動除外済み)` : '';
         showToast(`クレジットカード明細 ${selectedItems.length}件をデータベースに保存しました${dupSuffix}`);
